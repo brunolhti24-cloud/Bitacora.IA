@@ -29,14 +29,20 @@ Toda la interfaz y los textos van en español de México.
   `20261110_archivo_y_colores` (su columna `color` ya no se usa), `20261119_imagen_de_areas`,
   `20261109_seguridad_por_constructora` (reglas por constructora: cada director ve solo sus obras;
   el rol y el equipo solo cambian con las funciones `complete_signup` y `update_team_member`).
+  Pendiente de aplicar: `20261204_bitacoras_borrador` (borradores de bitácora).
   Una migración nueva que cree tablas debe incluir sus políticas RLS por constructora
   (usa `can_access_project()`, `is_project_director()`, `my_company()`).
 - `supabase/setup.sql` es el esquema original; las migraciones lo amplían
   (por ejemplo, `incomes` usa `description`/`income_date`, no `concept`/`date`).
 - Si el código depende de una migración nueva, haz que funcione (o falle con un
   mensaje claro) mientras aún no se aplica.
+- Dominios: www.bitacor.ai es el sitio web (fuera de este repo). Con `NEXT_PUBLIC_APP_URL`
+  (p. ej. https://app.bitacor.ai) el middleware manda bitacor.ai/dashboard, /login, /auth y /api a
+  la app; bitacor.ai/ siempre va al sitio web.
+- Confirmación de correo: el registro guarda nombre y código de invitación en la cuenta y
+  `/auth/callback` + `finishPendingSignup()` crean el perfil al confirmar.
 - Variables de entorno (en Amplify): `NEXT_PUBLIC_SUPABASE_URL`,
-  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `OPENAI_API_KEY`, opcionales
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `OPENAI_API_KEY`, opcionales `NEXT_PUBLIC_APP_URL`,
   `SUPABASE_SERVICE_ROLE_KEY` y `RESEND_API_KEY`.
 - **Nunca** escribas llaves en el código ni pidas al dueño que pegue llaves o
   contraseñas en el chat.
@@ -57,8 +63,9 @@ Toda la interfaz y los textos van en español de México.
   zona `America/Mexico_City`). Las columnas DATE no se pasan por `new Date()`.
 - Dinero: `src/lib/finance.ts`. El presupuesto autorizado no es efectivo;
   saldo de caja = ingresos − gastos. Formato en pantalla: `−$2,550.00 MXN` (`formatMXN`).
-- Firmas de bitácora (`src/lib/signatures.ts`): "Pendiente de firma del responsable"
-  → "Pendiente de visto bueno del director" → "Firmas completas".
+- Firmas de bitácora (`src/lib/signatures.ts`): "Borrador" (`submitted_at` vacío: quien la
+  hizo la edita y la envía) → "Pendiente de firma del responsable" → "Pendiente de visto bueno
+  del director" → "Firmas completas". Los borradores no cuentan como pendientes ni van al expediente.
 - El avance físico de la obra se captura a mano (con quién y cuándo); el avance
   de las actividades del cronograma no lo modifica.
 - Materiales: no se permite sacar más de lo que hay (formulario, server action y
@@ -79,8 +86,9 @@ Toda la interfaz y los textos van en español de México.
   blancos; verde `#A7EC80` solo como acento. Prioriza visualmente lo pendiente
   (solicitudes, actividades vencidas, bitácoras por firmar).
 - PDF: `src/lib/pdf.ts` incrusta Plus Jakarta Sans (`public/fonts/`) y cae a
-  Helvetica si no carga. Encabezado (`drawPdfHeader`): todo sobre blanco; a la izquierda
-  el logotipo y nombre de la empresa, arriba a la derecha bitacor.ai pequeño, y una línea marino.
+  Helvetica si no carga. Encabezado (`drawPdfHeader`): sobre blanco, a la izquierda el logotipo
+  y nombre de la empresa y arriba a la derecha bitacor.ai pequeño; debajo, franja azul con el tipo
+  de documento en blanco.
 - Áreas (`areaCover()` en `src/lib/area-images.ts`): foto propia del área (`project_areas.image_url`,
   la sube el director en "Editar área"), si no una imagen de referencia hecha con IA según el
   nombre (`public/areas/*.webp`), si no gris oscuro. Nada de colores tipo arcoíris.

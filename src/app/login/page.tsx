@@ -122,9 +122,12 @@ function LoginFormContent() {
         email,
         password,
         options: {
+          // Si en Supabase está activa la confirmación de correo, el enlace regresa aquí
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
             full_name: fullName,
-            role: assignedRole,
+            // Se aplica al confirmar el correo; el rol lo decide el servidor con este código
+            invite_code: code || undefined,
             company_name: companyName
           }
         }
@@ -175,6 +178,11 @@ function LoginFormContent() {
       if (!session) {
         const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({ email, password })
         if (signInErr) {
+          if (/email not confirmed/i.test(signInErr.message)) {
+            setSignupError(`Te enviamos un correo a ${email} para confirmar tu cuenta. Ábrelo y toca el enlace; después ya puedes entrar.`)
+            setSignupPending(false)
+            return
+          }
           if (signInErr.message.includes('Invalid login credentials')) {
             setSignupError('Este correo electrónico ya está registrado con otra contraseña. Cambia a "Iniciar Sesión" para ingresar.')
           } else {

@@ -164,6 +164,8 @@ export type SignatureSpec = {
 
 /** Color de la marca bitacor.ai en los PDF (marino de la app). */
 const BRAND_COLOR: [number, number, number] = [3, 16, 51]
+/** Franja azul del encabezado (azul de la app). */
+const BAND_COLOR: [number, number, number] = [20, 76, 201]
 /** Espacio reservado a la derecha para la marca bitacor.ai. */
 const BRAND_W = 48
 
@@ -206,7 +208,8 @@ export function drawPdfHeader(
   }
 
   // bitacor.ai arriba a la derecha, pequeño
-  const markY = o.first ? 7 : 4.5
+  // Centrado en la zona blanca
+  const markY = o.first ? 10.7 : 4.7
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(9)
   const nameW = doc.getTextWidth('bitacor.ai')
@@ -220,18 +223,21 @@ export function drawPdfHeader(
   }
   doc.setTextColor(...BRAND_COLOR)
   doc.text('bitacor.ai', PAGE.right, markY + 3.4, { align: 'right' })
+
+  // Franja azul de bitacor.ai con letras blancas: igual en todos los documentos,
+  // sin importar el logotipo de la empresa
+  const bandH = o.first ? 8 : 6
+  doc.setFillColor(...BAND_COLOR)
+  doc.rect(0, h, 210, bandH, 'F')
+  doc.setTextColor(255, 255, 255)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(o.first ? 9 : 8)
+  doc.text(o.docLabel, PAGE.left, h + bandH / 2 + 1.1)
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.5)
-  doc.setTextColor(...MUTED)
-  doc.text(doc.splitTextToSize(o.docLabel, BRAND_W)[0], PAGE.right, markY + 7.6, { align: 'right' })
+  doc.setFontSize(o.first ? 8 : 7)
+  doc.text('bitacor.ai · Control inteligente de obra', PAGE.right, h + bandH / 2 + 1.1, { align: 'right' })
 
-  // Línea que separa el encabezado del contenido
-  doc.setDrawColor(...BRAND_COLOR)
-  doc.setLineWidth(0.6)
-  doc.line(PAGE.left, h, PAGE.right, h)
-  doc.setLineWidth(0.2)
-
-  return h
+  return h + bandH
 }
 
 export async function createPdf(opts: {

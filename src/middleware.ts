@@ -35,10 +35,19 @@ export async function middleware(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser()
 
-    // Quien llega a bitacor.ai sin sesión ve la página de presentación (www).
-    const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').split(':')[0]
-    if (!user && request.nextUrl.pathname === '/' && host === 'bitacor.ai') {
-      return NextResponse.redirect('https://www.bitacor.ai/')
+    // Dominios: bitacor.ai (y www) es el sitio web; la app vive en NEXT_PUBLIC_APP_URL
+    // (p. ej. https://app.bitacor.ai). Quien escribe bitacor.ai siempre ve el sitio web,
+    // tenga o no sesión abierta.
+    const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').split(':')[0].toLowerCase()
+    if (host === 'bitacor.ai') {
+      const path = request.nextUrl.pathname
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '')
+      const isAppPath = /^\/(dashboard|login|auth|api)(\/|$)/.test(path)
+      if (isAppPath && appUrl) {
+        // Enlaces viejos (bitacor.ai/dashboard, invitaciones, correos) siguen funcionando
+        return NextResponse.redirect(`${appUrl}${path}${request.nextUrl.search}`)
+      }
+      if (!isAppPath) return NextResponse.redirect('https://www.bitacor.ai/')
     }
 
     if (

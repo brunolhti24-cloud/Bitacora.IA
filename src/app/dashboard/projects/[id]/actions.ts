@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { isDirectorRole } from '@/lib/roles'
 import { getProjectAccess, projectIdOf, closedProjectError } from '@/lib/permissions'
-import { signatureStage } from '@/lib/signatures'
+import { isDraft, signatureStage } from '@/lib/signatures'
 import { areaPhotoFolder } from '@/lib/area-images'
 
 export async function createDailyReport(projectId: string, prevState: any, formData: FormData) {
@@ -249,6 +249,9 @@ export async function acceptDailyReport(reportId: string, projectId: string, are
     return { error: 'Solo el Residente de Obra o Director puede aceptar bitácoras.' }
   }
 
+  const { data: current } = await supabase.from('daily_reports').select('*').eq('id', reportId).maybeSingle()
+  if (current && isDraft(current)) return { error: 'Esta bitácora sigue en borrador: quien la elaboró aún no la envía a aprobación.' }
+
   const { error } = await supabase
     .from('daily_reports')
     .update({
@@ -281,8 +284,10 @@ export async function signDailyReport(reportId: string, projectId: string, areaI
   }
 
   // Orden de firmas: primero el responsable, después el visto bueno del director
-  const { data: current } = await supabase.from('daily_reports').select('status, signature_url').eq('id', reportId).maybeSingle()
+  // '*' incluye submitted_at cuando ya existe (migración de borradores)
+  const { data: current } = await supabase.from('daily_reports').select('*').eq('id', reportId).maybeSingle()
   const stage = signatureStage(current || {})
+  if (stage === 'borrador') return { error: 'Esta bitácora sigue en borrador: quien la elaboró aún no la envía a aprobación.' }
   if (stage === 'completa') return { error: 'Esta bitácora ya tiene las firmas completas.' }
   if (stage === 'responsable') return { error: 'Falta la firma del responsable antes del visto bueno del director.' }
 
@@ -512,4 +517,87 @@ export async function archiveDailyReport(reportId: string, projectId: string, ar
   revalidatePath('/dashboard/archivo')
   revalidatePath('/dashboard')
   return { success: true }
+}
+
+/** Revisa que la bitácora sea un borrador que el usuario puede editar o enviar. */
+async function editableDraft(supabase: Awaited<ReturnType<typeof createClient>>, reportId: string, projectId: string) {
+  const access = await getProjectAccess(supabase, projectId)
+  if (!access.ok) return { error: access.error }
+  const closed = closedProjectError(access)
+  if (closed) return { error: closed }
+
+  const { data: report } = await supabase.from('daily_reports').select('*').eq('id', reportId).maybeSingle()
+  if (!report || report.project_id !== projectId) return { error: 'El registro no pertenece a esta obra.' }
+  if (!('submitted_at' in report)) return { error: 'Falta aplicar la migración de borradores (20261204_bitacoras_borrador.sql).' }
+  if (!isDraft(report)) return { error: 'Esta bitácora ya se envió a aprobación y no se puede editar.' }
+  if (report.created_by !== access.userId && !access.isDirector) return { error: 'Solo quien elaboró la bitácora puede editarla o enviarla.' }
+  return { report: report as { id: string; area_id: string; created_by: string } }
+}
+
+/** Envía el borrador a aprobación: desde aquí ya no se edita y entra a los pendientes del director. */
+export async function submitDailyReport(reportId: string, projectId: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'No autorizado' }
+
+  const check = await editableDraft(supabase, reportId, projectId)
+  if ('error' in check) return { error: check.error }
+
+  const { data: updated, error } = await supabase
+    .from('daily_reports')
+    .update({ submitted_at: new Date().toISOString() })
+    .eq('id', reportId)
+    .is('submitted_at', null)
+    .select('id')
+  if (error) return { error: error.message }
+  if (!updated?.length) return { error: 'No se pudo enviar la bitácora. Actualiza la página.' }
+
+  revalidatePath(`/dashboard/projects/${projectId}/areas/${check.report.area_id}`)
+  revalidatePath(`/dashboard/projects/${projectId}`)
+  revalidatePath('/dashboard')
+  return { success: true }
+}
+
+/** Guarda los cambios de un borrador: fecha, notas, solicitud y fotos. */
+export async function updateDailyReport(projectId: string, prevState: unknown, formData: FormData) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'No autorizado', success: false }
+
+  const reportId = formData.get('report_id') as string
+  const check = await editableDraft(supabase, reportId, projectId)
+  if ('error' in check) return { error: check.error, success: false }
+
+  const report_date = formData.get('report_date') as string
+  const progress_notes = (formData.get('progress_notes') as string || '').trim()
+  const special_request = (formData.get('special_request') as string || '').trim() || null
+  if (!report_date || !progress_notes) return { error: 'La fecha y las notas de avance son obligatorias', success: false }
+
+  const { error } = await supabase
+    .from('daily_reports')
+    .update({ report_date, progress_notes, special_request })
+    .eq('id', reportId)
+  if (error) return { error: error.message, success: false }
+
+  // Fotos que se quitaron
+  const removed = (formData.getAll('remove_photo') as string[]).filter(Boolean)
+  if (removed.length) {
+    const { error: delError } = await supabase.from('report_photos').delete().eq('daily_report_id', reportId).in('id', removed)
+    if (delError) return { error: `No se pudieron quitar las fotos: ${delError.message}`, success: false }
+  }
+
+  // Fotos nuevas (máximo 8 en total), solo de la carpeta de fotos de esta obra
+  const { data: { publicUrl: photosBase } } = supabase.storage.from('report_photos').getPublicUrl(`${projectId}/`)
+  const { count } = await supabase.from('report_photos').select('id', { count: 'exact', head: true }).eq('daily_report_id', reportId)
+  const room = Math.max(0, 8 - (count ?? 0))
+  const newPhotos = (formData.getAll('photo_urls') as string[]).filter((url) => typeof url === 'string' && url.startsWith(photosBase)).slice(0, room)
+  if (newPhotos.length) {
+    const { error: photosError } = await supabase
+      .from('report_photos')
+      .insert(newPhotos.map((photo_url) => ({ daily_report_id: reportId, photo_url })))
+    if (photosError) return { error: `No se guardaron las fotos nuevas: ${photosError.message}`, success: false }
+  }
+
+  revalidatePath(`/dashboard/projects/${projectId}/areas/${check.report.area_id}`)
+  redirect(`/dashboard/projects/${projectId}/areas/${check.report.area_id}`)
 }

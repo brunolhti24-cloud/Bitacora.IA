@@ -34,27 +34,41 @@ export default function PerfilPage() {
   const [email, setEmail] = useState<string>('')
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [showSavedToast, setShowSavedToast] = useState(false)
+  // Lo que se escribe en el formulario se ve al momento en la tarjeta de la izquierda
+  const [companyName, setCompanyName] = useState('')
+  const [fullName, setFullName] = useState('')
+  // Solo se marca verificado si el correo se confirmó de verdad
+  const [emailVerified, setEmailVerified] = useState(false)
+  // Empresa del director que lo invitó (para el equipo que no capturó la suya)
+  const [teamCompany, setTeamCompany] = useState<string | null>(null)
+
+  // Lee el perfil guardado; se repite después de guardar para mostrar lo que quedó en la base
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     async function loadUserData() {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
-      if (user) {
-        setEmail(user.email || '')
-        const { data } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle()
-        if (data) {
-          setProfile(data)
-          if (data.company_logo_url) {
-            setLogoPreview(data.company_logo_url)
-          }
-        }
+      if (!user) return
+      setEmail(user.email || '')
+      setEmailVerified(!!user.email_confirmed_at)
+      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle()
+      if (!data) return
+      setProfile(data)
+      setCompanyName(data.company_name || '')
+      setFullName(data.full_name || '')
+      if (data.company_logo_url) setLogoPreview(data.company_logo_url)
+      if (data.invited_by) {
+        const { data: owner } = await supabase.from('profiles').select('company_name').eq('id', data.invited_by).maybeSingle()
+        setTeamCompany(owner?.company_name || null)
       }
     }
     loadUserData()
-  }, [])
+  }, [reloadKey])
 
   useEffect(() => {
     if (state?.success) {
+      setReloadKey((k) => k + 1)
       setShowSavedToast(true)
       const timer = setTimeout(() => setShowSavedToast(false), 4000)
       return () => clearTimeout(timer)
@@ -119,13 +133,15 @@ export default function PerfilPage() {
                 <Building className="w-12 h-12 text-blue-500" />
               </div>
             )}
-            <div className="absolute -bottom-1 -right-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-1.5 rounded-full shadow-md">
-              <BadgeCheck className="w-4 h-4 text-emerald-300" />
-            </div>
+            {emailVerified && (
+              <div className="absolute -bottom-1 -right-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-1.5 rounded-full shadow-md" title="Correo verificado">
+                <BadgeCheck className="w-4 h-4 text-emerald-300" aria-hidden />
+              </div>
+            )}
           </div>
 
           <h2 className="text-xl font-black text-slate-900 leading-snug">
-            {profile?.full_name || 'Cargando...'}
+            {fullName || (profile ? 'Sin nombre' : 'Cargando...')}
           </h2>
           
           <span className="mt-1.5 px-3 py-1 rounded-full text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs">
@@ -137,7 +153,9 @@ export default function PerfilPage() {
               <Building className="w-4 h-4 text-blue-600 shrink-0" />
               <div>
                 <span className="font-extrabold text-slate-800 block text-[11px] uppercase tracking-wider">Empresa</span>
-                <span className="truncate font-semibold text-slate-700">{profile?.company_name || 'Sin especificar'}</span>
+                <span className={`truncate font-semibold ${companyName || teamCompany ? 'text-slate-700' : 'text-amber-700'}`}>
+                  {companyName || teamCompany || 'Escribe el nombre de tu empresa en el formulario'}
+                </span>
               </div>
             </div>
 
@@ -150,10 +168,12 @@ export default function PerfilPage() {
             </div>
 
             <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <ShieldCheck className={`w-4 h-4 shrink-0 ${emailVerified ? 'text-emerald-600' : 'text-amber-600'}`} aria-hidden />
               <div>
-                <span className="font-extrabold text-slate-800 block text-[11px] uppercase tracking-wider">Nivel de Acceso</span>
-                <span className="font-semibold text-emerald-700">Cuenta Verificada</span>
+                <span className="font-extrabold text-slate-800 block text-[11px] uppercase tracking-wider">Verificación</span>
+                <span className={`font-semibold ${emailVerified ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {emailVerified ? 'Correo verificado' : 'Correo sin verificar'}
+                </span>
               </div>
             </div>
           </div>
@@ -184,6 +204,7 @@ export default function PerfilPage() {
                   <Label htmlFor="full_name" className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
                     Tu Nombre Completo *
                   </Label>
+                  <p className="text-xs text-slate-500">El nombre de la persona. El de la empresa va en el siguiente campo.</p>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-blue-600">
                       <User className="h-4 w-4" />
@@ -191,7 +212,8 @@ export default function PerfilPage() {
                     <Input
                       id="full_name"
                       name="full_name"
-                      defaultValue={profile.full_name || ''}
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
                       required
                       className="pl-10 h-11 bg-slate-50/70 border-slate-200 text-slate-900 rounded-xl font-bold focus:bg-white focus:ring-2 focus:ring-blue-500"
                     />
@@ -210,8 +232,9 @@ export default function PerfilPage() {
                     <Input
                       id="company_name"
                       name="company_name"
-                      placeholder="Ej. Constructora bitacor.ai S.A. de C.V."
-                      defaultValue={profile.company_name || ''}
+                      placeholder="Ej. Constructora del Bajío S.A. de C.V."
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
                       className="pl-10 h-11 bg-slate-50/70 border-slate-200 text-slate-900 rounded-xl font-bold focus:bg-white focus:ring-2 focus:ring-purple-500"
                     />
                   </div>

@@ -24,7 +24,7 @@ export function ArchiveReportButton({ reportId, projectId, archived = false }: {
         type="button"
         onClick={run}
         disabled={pending}
-        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
       >
         {archived ? <RotateCcw className="h-3.5 w-3.5" aria-hidden /> : <Archive className="h-3.5 w-3.5" aria-hidden />}
         {pending ? 'Guardando…' : archived ? 'Restaurar' : 'Archivar'}

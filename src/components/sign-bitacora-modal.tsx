@@ -65,8 +65,8 @@ export function SignBitacoraModal({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger className="inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 px-3 rounded-lg gap-1.5 shadow-sm transition-colors cursor-pointer">
-        <FileCheck2 className="w-3.5 h-3.5" /> Firmar y Aprobar (Director)
+      <DialogTrigger className="inline-flex shrink-0 items-center justify-center whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 px-3 rounded-lg gap-1.5 shadow-sm transition-colors cursor-pointer">
+        <FileCheck2 className="w-3.5 h-3.5" aria-hidden /> Dar visto bueno
       </DialogTrigger>
       <DialogContent className="sm:max-w-md rounded-2xl">
         <DialogHeader>

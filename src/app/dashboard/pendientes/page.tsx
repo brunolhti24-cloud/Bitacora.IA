@@ -57,7 +57,7 @@ export default async function PendientesPage({ searchParams }: { searchParams: P
           .order('due_date', { ascending: true }),
         supabase
           .from('daily_reports')
-          .select('id, project_id, area_id, folio, report_date, status, signature_url, project_areas(name), creator:profiles!daily_reports_created_by_fkey(full_name)', { count: 'exact' })
+          .select('*, project_areas(name), creator:profiles!daily_reports_created_by_fkey(full_name)', { count: 'exact' })
           .in('project_id', ids)
           .neq('status', 'firmada')
           .order('report_date', { ascending: true }),
@@ -67,8 +67,9 @@ export default async function PendientesPage({ searchParams }: { searchParams: P
   const requests = (requestsRes.data || []) as Record<string, any>[]
   const requestsCount = requestsRes.count ?? 0
   const tasks = (tasksRes.data || []) as Record<string, any>[]
-  const reports = (reportsRes.data || []) as Record<string, any>[]
-  const counts: Record<Tipo, number> = { solicitudes: requestsCount, vencidas: tasksRes.count ?? 0, firmas: reportsRes.count ?? 0 }
+  // Los borradores aún no se envían a aprobación: no son pendientes de firma
+  const reports = ((reportsRes.data || []) as Record<string, any>[]).filter((r) => r.submitted_at !== null)
+  const counts: Record<Tipo, number> = { solicitudes: requestsCount, vencidas: tasksRes.count ?? 0, firmas: reports.length }
   const qs = (t: Tipo) => `/dashboard/pendientes?tipo=${t}${obra ? `&obra=${obra}` : ''}`
 
   return (

@@ -130,8 +130,9 @@ export default function NewBitacoraPage({ params }: { params: Promise<{ id: stri
 
             <div className="pt-4">
               <Button type="submit" className="w-full h-12 text-lg font-semibold" disabled={isPending || uploadingPhotos}>
-                {isPending ? 'Guardando Reporte...' : uploadingPhotos ? 'Subiendo fotos...' : 'Registrar Bitácora'}
+                {isPending ? 'Guardando…' : uploadingPhotos ? 'Subiendo fotos…' : 'Guardar bitácora'}
               </Button>
+              <p className="mt-2 text-center text-xs text-slate-500">Se guarda como borrador: después puedes revisarla, editarla y enviarla a aprobación.</p>
             </div>
             
           </form>

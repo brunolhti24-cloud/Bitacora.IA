@@ -7,12 +7,13 @@ import { ExportBitacoraPdfButton } from '@/components/export-bitacora-pdf-button
 import { AcceptBitacoraButton } from '@/components/accept-bitacora-button'
 import { SignBitacoraModal } from '@/components/sign-bitacora-modal'
 import { EditAreaModal } from '@/components/edit-area-modal'
-import { FileCheck2, AlertCircle, Clock } from 'lucide-react'
+import { FileCheck2, FilePen, AlertCircle, Clock, Pencil } from 'lucide-react'
 import { signatureStage, SIGNATURE_LABELS } from '@/lib/signatures'
 import { cleanNotes } from '@/lib/text'
 import { AREA_FALLBACK_BG, areaCover } from '@/lib/area-images'
 import { PROJECT_STATUS_LABELS, projectStatus } from '@/lib/permissions'
 import { ArchiveReportButton } from '@/components/archive-report-button'
+import { SubmitReportButton } from '@/components/submit-report-button'
 
 export default async function AreaDetailsPage({
   params,
@@ -148,7 +149,7 @@ export default async function AreaDetailsPage({
                             {(report.version || 1) > 1 && <span className="ml-2 font-medium text-slate-500">Versión {report.version}</span>}
                           </p>
                         )}
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <CardTitle className="text-lg font-bold text-slate-900">
                             Reporte del {formatDateOnly(report.report_date, {
                               day: 'numeric', month: 'long', year: 'numeric'
@@ -163,7 +164,11 @@ export default async function AreaDetailsPage({
                           )}
 
                           {/* Badges de Estado */}
-                          {stage === 'completa' ? (
+                          {stage === 'borrador' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-300">
+                              <FilePen className="w-3.5 h-3.5" aria-hidden /> {SIGNATURE_LABELS.borrador}
+                            </span>
+                          ) : stage === 'completa' ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
                               <FileCheck2 className="w-3.5 h-3.5" aria-hidden /> {SIGNATURE_LABELS.completa}
                             </span>
@@ -183,8 +188,20 @@ export default async function AreaDetailsPage({
                         </CardDescription>
                       </div>
 
-                      {/* Botones de Acción (Aceptar / Firmar / PDF) */}
-                      <div className="flex items-center gap-2">
+                      {/* Botones de Acción: bajan de renglón en pantallas angostas en lugar de cortarse */}
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                        {stage === 'borrador' && projectState === 'activa' && (report.created_by === user?.id || isAdmin) && (
+                          <>
+                            <Link
+                              href={`${areaUrl}/bitacoras/${report.id}/editar`}
+                              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden /> Editar
+                            </Link>
+                            <SubmitReportButton reportId={report.id} projectId={resolvedParams.id} />
+                          </>
+                        )}
+
                         {(isResidente || isAdmin) && stage === 'responsable' && (
                           <AcceptBitacoraButton
                             reportId={report.id}

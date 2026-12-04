@@ -75,7 +75,7 @@ export function ExportProjectPdfButton({ project }: ProjectPdfProps) {
 
       let reportsQuery = supabase
         .from('daily_reports')
-        .select('id, folio, version, report_date, progress_notes, status, signature_url, created_at, accepted_at, signed_at, creator:profiles!daily_reports_created_by_fkey(full_name, role), acceptor:profiles!daily_reports_accepted_by_fkey(full_name), signer:profiles!daily_reports_signed_by_fkey(full_name), project_areas(name)')
+        .select('*, creator:profiles!daily_reports_created_by_fkey(full_name, role), acceptor:profiles!daily_reports_accepted_by_fkey(full_name), signer:profiles!daily_reports_signed_by_fkey(full_name), project_areas(name)')
         .eq('project_id', project.id)
         .lte('report_date', dTo)
         .order('report_date', { ascending: true })
@@ -93,7 +93,8 @@ export function ExportProjectPdfButton({ project }: ProjectPdfProps) {
 
       const p = { ...project, ...(proj || {}) }
       const director = (proj?.director as unknown as Company) || null
-      const reports = reportsRes.data || []
+      // El expediente lleva solo bitácoras enviadas; los borradores aún se pueden corregir
+      const reports = (reportsRes.data || []).filter((r) => r.submitted_at !== null)
       // Mismo permiso que la pantalla de Finanzas: el director ve ingresos y caja.
       // Si la lectura falla se informa el error en lugar de ocultarlo como permiso.
       const canSeeIncomes = isDirectorRole(me?.role)

@@ -12,8 +12,10 @@ import { UpdateProgressModal } from '@/components/update-progress-modal'
 import { SpecialRequestsList, SpecialRequest } from '@/components/special-requests-list'
 import { ExportProjectPdfButton } from '@/components/export-project-pdf-button'
 import { DeleteAreaButton } from '@/components/delete-area-button'
+import { EditAreaModal } from '@/components/edit-area-modal'
 import { Folder, ArrowRight, MapPin, ArrowLeft, ClipboardList, CalendarX2, FileSignature } from 'lucide-react'
 import { formatDateTime, todayInObra } from '@/lib/dates'
+import { countUnsignedReports } from '@/lib/reports'
 import { AREA_FALLBACK_BG, areaCover } from '@/lib/area-images'
 import { PROJECT_STATUS_LABELS, projectStatus } from '@/lib/permissions'
 
@@ -106,7 +108,7 @@ export default async function ProjectDetailsPage({
   const today = todayInObra()
   const [{ count: overdueCount }, { count: unsignedCount }] = await Promise.all([
     supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('project_id', resolvedParams.id).neq('status', 'Terminada').lt('due_date', today),
-    supabase.from('daily_reports').select('id', { count: 'exact', head: true }).eq('project_id', resolvedParams.id).neq('status', 'firmada'),
+    countUnsignedReports(supabase, [resolvedParams.id]).then((count) => ({ count })),
   ])
   const pendingRequestsCount = specialRequests.filter((r) => r.status === 'pendiente').length
   const attention = [
@@ -290,6 +292,9 @@ export default async function ProjectDetailsPage({
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/40 backdrop-blur-sm text-white border border-white/20 flex items-center gap-1.5 shadow-sm">
                           0 bitácoras
                         </span>
+                      )}
+                      {isAdmin && projectState === 'activa' && (
+                        <EditAreaModal variant="card" areaId={area.id} currentName={area.name} currentImage={area.image_url || null} projectId={project.id} />
                       )}
                       {isAdmin && <DeleteAreaButton areaId={area.id} areaName={area.name} />}
                     </div>

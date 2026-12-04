@@ -2,6 +2,7 @@ import { todayInObra } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/server'
 import { isDirectorRole } from '@/lib/roles'
 import { getVisibleProjectsQuery } from '@/lib/projects'
+import { countUnsignedReports } from '@/lib/reports'
 import { projectStatus } from '@/lib/permissions'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ProjectActions } from '@/components/project-actions'
@@ -49,7 +50,7 @@ export default async function DashboardPage() {
   const today = todayInObra()
   const [{ count: unsignedReports }, { count: pendingRequests }, { count: overdueTasks }] = projectIds.length
     ? await Promise.all([
-        supabase.from('daily_reports').select('id', { count: 'exact', head: true }).in('project_id', projectIds).neq('status', 'firmada'),
+        countUnsignedReports(supabase, projectIds).then((count) => ({ count })),
         supabase.from('special_requests').select('id', { count: 'exact', head: true }).in('project_id', projectIds).eq('status', 'pendiente'),
         supabase.from('tasks').select('id', { count: 'exact', head: true }).in('project_id', projectIds).neq('status', 'Terminada').lt('due_date', today),
       ])

@@ -11,8 +11,8 @@ import { formatDateOnly, todayInObra } from '@/lib/dates'
  * Fecha de la bitácora. Si es anterior al inicio de obra registrado, avisa y pide
  * justificarla como actividad preliminar en las notas.
  */
-export function ReportDateField({ projectId }: { projectId: string }) {
-  const [date, setDate] = useState(todayInObra())
+export function ReportDateField({ projectId, defaultValue }: { projectId: string; defaultValue?: string }) {
+  const [date, setDate] = useState(defaultValue || todayInObra())
   const [startDate, setStartDate] = useState<string | null>(null)
 
   useEffect(() => {

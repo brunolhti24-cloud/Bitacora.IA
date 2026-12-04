@@ -20,10 +20,15 @@ export async function login(prevState: any, formData: FormData) {
     const { data: authData, error } = await supabase.auth.signInWithPassword(data)
 
     if (error) {
+      if (/email not confirmed/i.test(error.message)) {
+        return { error: 'Todavía no confirmas tu correo. Abre el enlace que te enviamos y después inicia sesión.' }
+      }
       return { error: error.message || 'Credenciales inválidas.' }
     }
 
     if (authData?.user) {
+      // Primer inicio de sesión después de confirmar el correo: se crea el perfil
+      await finishPendingSignup()
       const { data: profile } = await supabase
         .from('profiles')
         .select('role')
@@ -129,6 +134,22 @@ export async function completeSignup(fullName: string, inviteCode?: string) {
   }
 
   return { success: true, role: (payload.role as string) || existing?.role || 'admin' }
+}
+
+/**
+ * Termina el registro de quien confirmó su correo: al crear la cuenta no había sesión,
+ * así que el nombre y el código de invitación quedaron guardados en la cuenta y se
+ * aplican al primer inicio de sesión. Si el perfil ya existe, no hace nada.
+ */
+export async function finishPendingSignup() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'No hay sesión activa.' }
+  const { data: profile } = await supabase.from('profiles').select('id').eq('id', user.id).maybeSingle()
+  if (profile) return { success: true }
+  const meta = (user.user_metadata || {}) as { full_name?: string; invite_code?: string }
+  const name = (meta.full_name || user.email?.split('@')[0] || 'Usuario').trim()
+  return completeSignup(name, meta.invite_code || undefined)
 }
 
 // La función aún no existe en la base (falta aplicar la migración)

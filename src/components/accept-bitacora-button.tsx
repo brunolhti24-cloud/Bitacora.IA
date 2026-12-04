@@ -46,7 +46,7 @@ export function AcceptBitacoraButton({
       type="button"
       onClick={handleAccept}
       disabled={loading}
-      className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-8 rounded-lg gap-1.5 shadow-sm"
+      className="shrink-0 whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-8 rounded-lg gap-1.5 shadow-sm"
     >
       {loading ? (
         <>
