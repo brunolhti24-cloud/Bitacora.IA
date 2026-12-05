@@ -29,7 +29,7 @@ Toda la interfaz y los textos van en español de México.
   `20261110_archivo_y_colores` (su columna `color` ya no se usa), `20261119_imagen_de_areas`,
   `20261109_seguridad_por_constructora` (reglas por constructora: cada director ve solo sus obras;
   el rol y el equipo solo cambian con las funciones `complete_signup` y `update_team_member`).
-  Pendiente de aplicar: `20261204_bitacoras_borrador` (borradores de bitácora).
+  `20261204_bitacoras_borrador` (borradores de bitácora). No hay migraciones pendientes.
   Una migración nueva que cree tablas debe incluir sus políticas RLS por constructora
   (usa `can_access_project()`, `is_project_director()`, `my_company()`).
 - `supabase/setup.sql` es el esquema original; las migraciones lo amplían
