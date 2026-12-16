@@ -3,6 +3,12 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getSupabaseConfig } from './lib/supabase/config'
 
 export async function middleware(request: NextRequest) {
+  // Dominios: bitacor.ai (y www) es el sitio web; la app vive en NEXT_PUBLIC_APP_URL
+  // (p. ej. https://app.bitacor.ai). Quien escribe bitacor.ai siempre ve el sitio web,
+  // tenga o no sesión abierta. Va antes de Supabase para que un error de sesión no lo salte.
+  const domainRedirect = redirectWebsiteDomain(request)
+  if (domainRedirect) return domainRedirect
+
   try {
     const { url: supabaseUrl, anonKey: supabaseAnonKey } = getSupabaseConfig()
 
@@ -35,21 +41,6 @@ export async function middleware(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser()
 
-    // Dominios: bitacor.ai (y www) es el sitio web; la app vive en NEXT_PUBLIC_APP_URL
-    // (p. ej. https://app.bitacor.ai). Quien escribe bitacor.ai siempre ve el sitio web,
-    // tenga o no sesión abierta.
-    const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').split(':')[0].toLowerCase()
-    if (host === 'bitacor.ai') {
-      const path = request.nextUrl.pathname
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '')
-      const isAppPath = /^\/(dashboard|login|auth|api)(\/|$)/.test(path)
-      if (isAppPath && appUrl) {
-        // Enlaces viejos (bitacor.ai/dashboard, invitaciones, correos) siguen funcionando
-        return NextResponse.redirect(`${appUrl}${path}${request.nextUrl.search}`)
-      }
-      if (!isAppPath) return NextResponse.redirect('https://www.bitacor.ai/')
-    }
-
     if (
       !user &&
       !request.nextUrl.pathname.startsWith('/login') &&
@@ -68,6 +59,29 @@ export async function middleware(request: NextRequest) {
     console.error('Middleware execution error:', error)
     return NextResponse.next()
   }
+}
+
+// bitacor.ai/ (y cualquier página que no sea de la app) va al sitio web www.bitacor.ai.
+// Las rutas de la app (/dashboard, /login, /auth, /api) se quedan, o van a
+// NEXT_PUBLIC_APP_URL si está configurada.
+function redirectWebsiteDomain(request: NextRequest): NextResponse | null {
+  const hosts = [
+    request.headers.get('x-forwarded-host'),
+    request.headers.get('host'),
+    request.nextUrl.hostname,
+  ]
+    .flatMap((h) => (h || '').split(','))
+    .map((h) => h.trim().split(':')[0].toLowerCase())
+  if (!hosts.includes('bitacor.ai')) return null
+
+  const path = request.nextUrl.pathname
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '')
+  const isAppPath = /^\/(dashboard|login|auth|api)(\/|$)/.test(path)
+  if (isAppPath) {
+    // Enlaces viejos (bitacor.ai/dashboard, invitaciones, correos) siguen funcionando
+    return appUrl ? NextResponse.redirect(`${appUrl}${path}${request.nextUrl.search}`) : null
+  }
+  return NextResponse.redirect('https://www.bitacor.ai/')
 }
 
 export const config = {
