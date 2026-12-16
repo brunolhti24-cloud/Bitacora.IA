@@ -5,12 +5,11 @@ import { createClient } from '@/lib/supabase/server'
 import { getCompanyBilling, type CompanyBilling } from '@/lib/billing'
 import { getStripe, createServiceClient } from '@/lib/stripe'
 import { isPaidPlan, lookupKey, type BillingInterval } from '@/lib/plans'
-import { hasOpenSubscription, stripeErrorMessage } from '@/lib/stripe-sync'
+import { hasOpenSubscription, stripeErrorMessage, isMissingCustomer } from '@/lib/stripe-sync'
 
 type UrlResult = { url: string } | { error: string }
 
 const NOT_CONFIGURED = 'Los pagos aún no están configurados. Intenta más tarde.'
-const LIVE_STATUSES = ['active', 'trialing', 'past_due']
 
 // Dirección de la app para que Stripe regrese a ella
 async function appBase(): Promise<string> {
@@ -49,9 +48,7 @@ export async function startCheckout(plan: string, interval: string): Promise<Url
     return { error: NOT_CONFIGURED }
   }
 
-  // Ya tiene un plan contratado: los cambios se hacen en el portal (sin cobrar dos veces)
   const sub = billing.subscription
-  if (sub?.stripeSubscriptionId && LIVE_STATUSES.includes(sub.status || '')) return openBillingPortal()
 
   try {
     const key = lookupKey(plan, interval as BillingInterval)
@@ -66,8 +63,14 @@ export async function startCheckout(plan: string, interval: string): Promise<Url
     // Stripe manda: si ya hay una suscripción en curso (p. ej. el aviso del pago aún no
     // llega), se abre el portal en vez de cobrar otra vez
     if (customerId) {
-      const { data: existing } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 10 })
-      if (hasOpenSubscription(existing)) return openBillingPortal()
+      try {
+        const { data: existing } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 10 })
+        if (hasOpenSubscription(existing)) return openBillingPortal()
+      } catch (err) {
+        // Cliente guardado con llaves de prueba: con las reales no existe y se crea uno nuevo
+        if (!isMissingCustomer(err)) throw err
+        customerId = null
+      }
     }
     if (!customerId) {
       const { data: { user } } = await supabase.auth.getUser()
@@ -83,7 +86,21 @@ export async function startCheckout(plan: string, interval: string): Promise<Url
       customerId = customer.id
       const { error } = await service
         .from('company_subscriptions')
-        .upsert({ company_id: billing.companyId, stripe_customer_id: customerId, updated_at: new Date().toISOString() }, { onConflict: 'company_id' })
+        // Cliente nuevo: no puede tener suscripción, así que se limpia cualquier dato anterior
+        .upsert(
+          {
+            company_id: billing.companyId,
+            stripe_customer_id: customerId,
+            stripe_subscription_id: null,
+            plan: 'gratis',
+            billing_interval: null,
+            status: null,
+            current_period_end: null,
+            cancel_at_period_end: false,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'company_id' }
+        )
       if (error) throw new Error(`No se pudo guardar el cliente de Stripe: ${error.message}`)
     }
 
@@ -124,6 +141,11 @@ export async function openBillingPortal(): Promise<UrlResult> {
     const session = await stripe.billingPortal.sessions.create({ customer: customerId, return_url: `${await appBase()}/dashboard/plan`, locale: 'es' })
     return { url: session.url }
   } catch (err) {
+    if (isMissingCustomer(err)) {
+      // El registro de pago era de prueba: se limpia para poder contratar con las llaves reales
+      await createServiceClient()?.from('company_subscriptions').delete().eq('company_id', ctx.billing.companyId)
+      return { error: 'Tu registro de pago era de una prueba y ya no existe en Stripe. Recarga la página y vuelve a contratar tu plan.' }
+    }
     console.error('Stripe portal:', err)
     return { error: stripeErrorMessage(err) || 'No se pudo abrir la administración de pagos. Intenta de nuevo en unos minutos.' }
   }

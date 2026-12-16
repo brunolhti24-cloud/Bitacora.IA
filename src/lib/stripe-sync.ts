@@ -82,3 +82,9 @@ export function stripeErrorMessage(err: unknown): string | null {
   }
   return null
 }
+
+/** ¿Stripe no encontró al cliente guardado? (p. ej. se guardó con llaves de prueba y ya se usan las reales) */
+export function isMissingCustomer(err: unknown): boolean {
+  const e = (err && typeof err === 'object' ? err : {}) as { code?: string; param?: string }
+  return e.code === 'resource_missing' && e.param === 'customer'
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { subscriptionRow, shouldApply, hasOpenSubscription, stripeErrorMessage } from './stripe-sync.ts'
+import { subscriptionRow, shouldApply, hasOpenSubscription, stripeErrorMessage, isMissingCustomer } from './stripe-sync.ts'
 
 function fakeSub(over: Record<string, unknown> = {}, lookup = 'profesional_anual') {
   return {
@@ -74,4 +74,11 @@ test('errores de configuración de Stripe con mensaje claro para el director', (
   assert.equal(stripeErrorMessage({ type: 'StripeConnectionError' }), null)
   assert.equal(stripeErrorMessage(new Error('x')), null)
   assert.equal(stripeErrorMessage(null), null)
+})
+
+test('cliente guardado que no existe en Stripe (p. ej. de modo de prueba)', () => {
+  assert.equal(isMissingCustomer({ type: 'StripeInvalidRequestError', code: 'resource_missing', param: 'customer' }), true)
+  assert.equal(isMissingCustomer({ type: 'StripeInvalidRequestError', code: 'resource_missing', param: 'subscription_data[default_tax_rates][0]' }), false)
+  assert.equal(isMissingCustomer({ type: 'StripeAuthenticationError' }), false)
+  assert.equal(isMissingCustomer(null), false)
 })
