@@ -12,6 +12,7 @@ function fakeSub(over: Record<string, unknown> = {}, lookup = 'profesional_anual
     metadata: { company_id: 'c1' },
     items: { data: [{ current_period_end: 1767225600, price: { lookup_key: lookup } }] },
     ...over,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- suscripción de prueba mínima
   } as any
 }
 

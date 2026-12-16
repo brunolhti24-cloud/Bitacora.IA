@@ -7,7 +7,7 @@ import { ChatWidget } from '@/components/chat-widget'
 import { NotificationBell } from '@/components/notification-bell'
 import { MobileNav } from '@/components/mobile-nav'
 import { ObrasSubnav } from '@/components/obras-subnav'
-import { FolderKanban, CheckSquare, Receipt, ClipboardList, Users, Building2, ShieldCheck, UserCheck, HelpCircle, BarChart, User } from 'lucide-react'
+import { FolderKanban, CheckSquare, Receipt, ClipboardList, Users, Building2, ShieldCheck, UserCheck, HelpCircle, BarChart, User, CreditCard, AlertTriangle } from 'lucide-react'
 
 export default async function DashboardLayout({
   children,
@@ -47,6 +47,13 @@ export default async function DashboardLayout({
   const isAdminis = role === 'administracion'
   const isSub = role === 'subcontratista'
   const isOperador = role === 'operador'
+
+  // Aviso al director si Stripe no pudo cobrar el plan (sin la migración, no hay aviso)
+  let paymentPastDue = false
+  if (isAdmin) {
+    const { data: sub } = await supabase.from('company_subscriptions').select('status').eq('company_id', user.id).maybeSingle()
+    paymentPastDue = sub?.status === 'past_due'
+  }
 
   const roleLabel =
     role === 'admin' || role === 'director' ? 'Director de Obra'
@@ -214,6 +221,16 @@ export default async function DashboardLayout({
               <span>Mi perfil y empresa</span>
             </Link>
 
+            {isAdmin && (
+              <Link
+                href="/dashboard/plan"
+                className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#031033] hover:text-[#144CC9] hover:bg-black/5 transition-all duration-200 group"
+              >
+                <CreditCard className="w-5 h-5 text-[#144CC9] shrink-0 group-hover:scale-110 transition-transform" />
+                <span>Plan y pagos</span>
+              </Link>
+            )}
+
             <Link
               href="/dashboard/manual"
               className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#031033] hover:text-[#144CC9] hover:bg-black/5 transition-all duration-200 group"
@@ -237,6 +254,16 @@ export default async function DashboardLayout({
         </aside>
 
         <main className="flex-1 p-3 sm:p-4 md:p-6 lg:p-8 overflow-x-hidden">
+          {paymentPastDue && (
+            <Link
+              href="/dashboard/plan"
+              role="alert"
+              className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 hover:bg-red-100"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+              No pudimos cobrar tu plan. Actualiza tu tarjeta para no perderlo.
+            </Link>
+          )}
           {children}
         </main>
       </div>

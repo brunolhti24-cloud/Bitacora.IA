@@ -14,7 +14,8 @@ import {
   HelpCircle,
   LogOut,
   User as UserIcon,
-  Sparkles
+  Sparkles,
+  CreditCard
 } from 'lucide-react'
 
 export function MobileNav({
@@ -148,6 +149,17 @@ export function MobileNav({
                 <UserIcon className="w-5 h-5 text-[#144CC9]" />
                 <span>Mi Perfil y Empresa</span>
               </Link>
+
+              {isAdmin && (
+                <Link
+                  href="/dashboard/plan"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-bold text-[#031033] hover:text-[#144CC9] hover:bg-black/5 transition-all"
+                >
+                  <CreditCard className="w-5 h-5 text-[#144CC9]" />
+                  <span>Plan y pagos</span>
+                </Link>
+              )}
 
               <Link
                 href="/dashboard/manual"

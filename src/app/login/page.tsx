@@ -36,6 +36,14 @@ function LoginFormContent() {
 
   // ?registro (desde la landing) abre directamente «Crear Cuenta».
   const registroFromUrl = searchParams.has('registro')
+  // Plan elegido en el sitio web (?plan=profesional): se recuerda un día, aunque la
+  // cuenta se confirme por correo; al entrar, el middleware manda al pago de ese plan.
+  const planFromUrl = searchParams.get('plan')
+  useEffect(() => {
+    if (planFromUrl === 'profesional' || planFromUrl === 'empresarial') {
+      document.cookie = `plan_deseado=${planFromUrl}; path=/; max-age=86400; samesite=lax`
+    }
+  }, [planFromUrl])
 
   const [isLogin, setIsLogin] = useState(!inviteFromUrl && !registroFromUrl)
   // Sesión ya abierta en este navegador: se ofrece continuar o cerrarla.

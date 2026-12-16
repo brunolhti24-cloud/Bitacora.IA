@@ -54,6 +54,20 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(url)
     }
 
+    // Plan elegido en el sitio web antes de entrar: se usa una vez para abrir su pago.
+    // La página del plan regresa al tablero a quien no es director.
+    const wantedPlan = request.cookies.get('plan_deseado')?.value
+    if (user && wantedPlan && request.nextUrl.pathname === '/dashboard') {
+      const url = request.nextUrl.clone()
+      url.pathname = '/dashboard/plan'
+      url.search = ''
+      if (wantedPlan === 'profesional' || wantedPlan === 'empresarial') url.searchParams.set('contratar', wantedPlan)
+      const response = NextResponse.redirect(url)
+      supabaseResponse.cookies.getAll().forEach((c) => response.cookies.set(c))
+      response.cookies.delete('plan_deseado')
+      return response
+    }
+
     // /login siempre muestra la pantalla de acceso, aun con sesión abierta: ahí se
     // ofrece continuar con esa sesión o cerrarla para entrar con otra cuenta.
 
