@@ -64,3 +64,21 @@ const OPEN_STATUSES = ['active', 'trialing', 'past_due', 'incomplete', 'unpaid']
 export function hasOpenSubscription(subs: { status: string }[]): boolean {
   return subs.some((s) => OPEN_STATUSES.includes(s.status))
 }
+
+/**
+ * Errores de configuración de Stripe explicados para el director (qué revisar en Amplify).
+ * Otros errores (red, Stripe caído) devuelven null y se muestra el mensaje general.
+ */
+export function stripeErrorMessage(err: unknown): string | null {
+  const e = (err && typeof err === 'object' ? err : {}) as { type?: string; code?: string; param?: string }
+  if (e.type === 'StripeAuthenticationError') {
+    return 'Stripe rechazó la llave de la app. Revisa STRIPE_SECRET_KEY en Amplify (que esté completa y no se haya rotado) y vuelve a desplegar.'
+  }
+  if (e.type === 'StripePermissionError') {
+    return 'La llave de Stripe no tiene permiso para esta operación. Crea una llave con más permisos y ponla en STRIPE_SECRET_KEY.'
+  }
+  if (e.type === 'StripeInvalidRequestError' && e.code === 'resource_missing' && (e.param || '').includes('tax_rates')) {
+    return 'El IVA configurado no existe en esta cuenta de Stripe. Revisa que STRIPE_TAX_RATE_IVA sea el ID (txr_…) del modo activo.'
+  }
+  return null
+}

@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getCompanyBilling, type CompanyBilling } from '@/lib/billing'
 import { getStripe, createServiceClient } from '@/lib/stripe'
 import { isPaidPlan, lookupKey, type BillingInterval } from '@/lib/plans'
-import { hasOpenSubscription } from '@/lib/stripe-sync'
+import { hasOpenSubscription, stripeErrorMessage } from '@/lib/stripe-sync'
 
 type UrlResult = { url: string } | { error: string }
 
@@ -108,7 +108,7 @@ export async function startCheckout(plan: string, interval: string): Promise<Url
     return { url: session.url }
   } catch (err) {
     console.error('Stripe checkout:', err)
-    return { error: 'No se pudo abrir el pago. Intenta de nuevo en unos minutos.' }
+    return { error: stripeErrorMessage(err) || 'No se pudo abrir el pago. Intenta de nuevo en unos minutos.' }
   }
 }
 
@@ -125,6 +125,6 @@ export async function openBillingPortal(): Promise<UrlResult> {
     return { url: session.url }
   } catch (err) {
     console.error('Stripe portal:', err)
-    return { error: 'No se pudo abrir la administración de pagos. Intenta de nuevo en unos minutos.' }
+    return { error: stripeErrorMessage(err) || 'No se pudo abrir la administración de pagos. Intenta de nuevo en unos minutos.' }
   }
 }

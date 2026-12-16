@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { subscriptionRow, shouldApply, hasOpenSubscription } from './stripe-sync.ts'
+import { subscriptionRow, shouldApply, hasOpenSubscription, stripeErrorMessage } from './stripe-sync.ts'
 
 function fakeSub(over: Record<string, unknown> = {}, lookup = 'profesional_anual') {
   return {
@@ -62,4 +62,16 @@ test('no se abre otro pago si Stripe ya tiene una suscripción en curso', () => 
   for (const status of ['active', 'trialing', 'past_due', 'incomplete', 'unpaid']) {
     assert.equal(hasOpenSubscription([{ status: 'canceled' }, { status }]), true, status)
   }
+})
+
+test('errores de configuración de Stripe con mensaje claro para el director', () => {
+  assert.match(stripeErrorMessage({ type: 'StripeAuthenticationError' })!, /STRIPE_SECRET_KEY/)
+  assert.match(stripeErrorMessage({ type: 'StripePermissionError' })!, /permiso/)
+  assert.match(
+    stripeErrorMessage({ type: 'StripeInvalidRequestError', code: 'resource_missing', param: 'subscription_data[default_tax_rates][0]' })!,
+    /STRIPE_TAX_RATE_IVA/
+  )
+  assert.equal(stripeErrorMessage({ type: 'StripeConnectionError' }), null)
+  assert.equal(stripeErrorMessage(new Error('x')), null)
+  assert.equal(stripeErrorMessage(null), null)
 })
