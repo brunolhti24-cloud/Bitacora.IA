@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getSupabaseConfig } from './lib/supabase/config'
 
 export async function middleware(request: NextRequest) {
+  // Avisos de Stripe: llegan sin sesión, firmados; la ruta los verifica ella misma
+  if (request.nextUrl.pathname === '/api/stripe/webhook') return NextResponse.next()
+
   // Dominios: bitacor.ai (y www) es el sitio web; la app vive en NEXT_PUBLIC_APP_URL
   // (p. ej. https://app.bitacor.ai). Quien escribe bitacor.ai siempre ve el sitio web,
   // tenga o no sesión abierta. Va antes de Supabase para que un error de sesión no lo salte.
