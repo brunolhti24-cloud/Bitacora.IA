@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus, Loader2, X, AlertCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { compressImage } from '@/lib/image'
+import { checkStorageLimit } from '@/app/dashboard/actions'
 
 export const REPORT_PHOTOS_BUCKET = 'report_photos'
 const MAX_PHOTOS = 8
@@ -43,6 +44,9 @@ export function ReportPhotosInput({ projectId, onUploadingChange }: { projectId:
         const { id } = queued[i]
         try {
           const blob = await compressImage(file)
+          // Tope de almacenamiento del plan
+          const space = await checkStorageLimit(blob.size)
+          if ('error' in space) throw new Error(space.error)
           const path = `${projectId}/${id}.jpg`
           const { error } = await supabase.storage.from(REPORT_PHOTOS_BUCKET).upload(path, blob, { contentType: 'image/jpeg' })
           if (error) throw error

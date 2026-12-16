@@ -18,6 +18,7 @@ import { createClient } from '@/lib/supabase/client'
 import { compressImage } from '@/lib/image'
 import { AREA_FALLBACK_BG, areaCover, areaPhotoFolder } from '@/lib/area-images'
 import { Camera, ImagePlus, Loader2, Layers, Pencil, Trash2 } from 'lucide-react'
+import { checkStorageLimit } from '@/app/dashboard/actions'
 
 /** Edita el nombre del área y su foto de portada (opcional). */
 export function EditAreaModal({
@@ -58,6 +59,9 @@ export function EditAreaModal({
       if (blob === file && !/^image\/(jpeg|png|webp)$/.test(file.type)) {
         throw new Error('este formato no se puede mostrar. Usa una foto JPG o PNG (en iPhone: Ajustes › Cámara › Formatos › Más compatible).')
       }
+      // Tope de almacenamiento del plan
+      const space = await checkStorageLimit(blob.size)
+      if ('error' in space) throw new Error(space.error)
       const isJpeg = blob.type === 'image/jpeg' || blob !== file
       const supabase = createClient()
       const path = `${areaPhotoFolder(projectId)}${areaId}-${Date.now()}.${isJpeg ? 'jpg' : blob.type.split('/')[1]}`

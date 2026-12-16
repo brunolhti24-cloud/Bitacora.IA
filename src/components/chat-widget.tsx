@@ -8,6 +8,16 @@ import { Input } from '@/components/ui/input'
 import { MessageSquare, X, Send, CheckCircle2, Loader2, AlertCircle, RotateCcw } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 
+// La ruta responde 402 con { error, limit: true } cuando se acabaron las acciones de IA del plan
+function limitMessage(error: Error | undefined): string | null {
+  try {
+    const body = JSON.parse(error?.message || '')
+    return body?.limit && typeof body.error === 'string' ? body.error : null
+  } catch {
+    return null
+  }
+}
+
 export function ChatWidget({ isAdmin }: { isAdmin: boolean }) {
   const [isOpen, setIsOpen] = useState(false)
   const [input, setInput] = useState('')
@@ -251,7 +261,7 @@ export function ChatWidget({ isAdmin }: { isAdmin: boolean }) {
                     No pude completar la consulta.
                   </p>
                   <p className="mt-1 text-xs text-red-700">
-                    {error ? 'Hubo un problema de conexión con el asistente.' : 'El asistente no devolvió una respuesta.'} Puedes intentarlo de nuevo.
+                    {limitMessage(error) || <>{error ? 'Hubo un problema de conexión con el asistente.' : 'El asistente no devolvió una respuesta.'} Puedes intentarlo de nuevo.</>}
                   </p>
                   <Button type="button" size="sm" variant="outline" onClick={retry} className="mt-2 h-8 border-red-200 bg-white text-xs text-red-700 hover:bg-red-100">
                     <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden />

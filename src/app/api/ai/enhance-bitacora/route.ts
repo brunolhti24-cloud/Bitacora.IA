@@ -1,6 +1,7 @@
 import { openai } from '@ai-sdk/openai'
 import { generateText } from 'ai'
 import { createClient } from '@/lib/supabase/server'
+import { spendAiAction, aiLimitResponse } from '@/lib/billing'
 import { cleanNotes } from '@/lib/text'
 
 export const maxDuration = 30
@@ -12,6 +13,10 @@ export async function POST(req: Request) {
     if (!user) {
       return new Response(JSON.stringify({ error: 'No autorizado' }), { status: 401 })
     }
+
+    // Cada uso de IA cuenta contra el tope mensual del plan
+    const aiAllowed = await spendAiAction(supabase)
+    if (!aiAllowed.ok) return aiLimitResponse(aiAllowed.error)
 
     const { draftNotes, areaName, projectName } = await req.json()
 

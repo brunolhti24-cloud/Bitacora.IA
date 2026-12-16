@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { isDirectorRole } from '@/lib/roles'
 import { getProjectAccess, projectIdOf, closedProjectError, type ProjectStatus } from '@/lib/permissions'
+import { checkLimit } from '@/lib/billing'
 
 export async function createProject(prevState: any, formData: FormData) {
   const supabase = await createClient()
@@ -23,6 +24,14 @@ export async function createProject(prevState: any, formData: FormData) {
   const image = formData.get('image') as File | null
 
   if (!name) return { error: 'El nombre del proyecto es requerido' }
+
+  // Topes del plan: obras activas y espacio para la imagen
+  const obraAllowed = await checkLimit(supabase, 'obras')
+  if (!obraAllowed.ok) return { error: obraAllowed.error }
+  if (image && image.size > 0) {
+    const spaceAllowed = await checkLimit(supabase, 'almacenamiento', image.size)
+    if (!spaceAllowed.ok) return { error: spaceAllowed.error }
+  }
 
   let image_url = null
   if (image && image.size > 0) {
@@ -73,6 +82,8 @@ export async function updateProject(prevState: any, formData: FormData) {
   let updateData: any = { name, client_name, location, base_budget, start_date }
 
   if (image && image.size > 0) {
+    const spaceAllowed = await checkLimit(supabase, 'almacenamiento', image.size)
+    if (!spaceAllowed.ok) return { error: spaceAllowed.error }
     const fileExt = image.name.split('.').pop()
     const fileName = `${Math.random()}.${fileExt}`
     const { error: uploadError } = await supabase.storage
@@ -135,6 +146,12 @@ export async function setProjectStatus(projectId: string, status: ProjectStatus)
 
   const access = await getProjectAccess(supabase, projectId, ['director'])
   if (!access.ok) return { error: access.error }
+
+  // Reactivar una obra ocupa un lugar de obras activas del plan
+  if (status === 'activa' && access.status !== 'activa') {
+    const obraAllowed = await checkLimit(supabase, 'obras')
+    if (!obraAllowed.ok) return { error: obraAllowed.error }
+  }
 
   const closed = status !== 'activa'
   const { data: updated, error } = await supabase
@@ -361,6 +378,10 @@ export async function createCompanyInvite(prevState: any, formData: FormData) {
   if (!isDirectorRole(profile?.role)) {
     return { error: 'Solo el director de obra puede crear enlaces de invitación para su equipo.' }
   }
+
+  // Sin lugares en el plan, el código no serviría: se avisa desde ahora
+  const userAllowed = await checkLimit(supabase, 'usuarios')
+  if (!userAllowed.ok) return { error: userAllowed.error }
 
   const role = (formData.get('role') as string) || 'residente'
   const randomSuffix = Math.floor(1000 + Math.random() * 9000)
@@ -733,4 +754,11 @@ export async function getProjectMembers(projectId: string) {
   }
 
   return members
+}
+
+/** Antes de subir archivos desde el navegador: ¿caben en el almacenamiento del plan? */
+export async function checkStorageLimit(bytes: number): Promise<{ ok: true } | { error: string }> {
+  const supabase = await createClient()
+  const allowed = await checkLimit(supabase, 'almacenamiento', Number(bytes) || 0)
+  return allowed.ok ? { ok: true } : { error: allowed.error }
 }

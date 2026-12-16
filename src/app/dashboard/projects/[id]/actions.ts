@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { isDirectorRole } from '@/lib/roles'
 import { getProjectAccess, projectIdOf, closedProjectError } from '@/lib/permissions'
+import { checkLimit } from '@/lib/billing'
 import { isDraft, signatureStage } from '@/lib/signatures'
 import { areaPhotoFolder } from '@/lib/area-images'
 
@@ -129,6 +130,8 @@ export async function createExpense(projectId: string, prevState: any, formData:
 
   let receipt_url = null
   if (receipt && receipt.size > 0) {
+    const spaceAllowed = await checkLimit(supabase, 'almacenamiento', receipt.size)
+    if (!spaceAllowed.ok) return { error: spaceAllowed.error, success: false }
     const fileExt = receipt.name.split('.').pop()
     const fileName = `${Math.random()}.${fileExt}`
     const { error: uploadError } = await supabase.storage

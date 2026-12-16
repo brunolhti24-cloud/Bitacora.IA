@@ -4,6 +4,7 @@ import { openai } from '@ai-sdk/openai'
 import { streamText, convertToModelMessages, stepCountIs } from 'ai'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { spendAiAction, aiLimitResponse } from '@/lib/billing'
 
 export const maxDuration = 30
 
@@ -32,6 +33,10 @@ export async function POST(req: Request) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return new Response('Unauthorized', { status: 401 })
+
+    // Cada mensaje al asistente cuenta contra el tope mensual de IA del plan
+    const aiAllowed = await spendAiAction(supabase)
+    if (!aiAllowed.ok) return aiLimitResponse(aiAllowed.error)
 
     const { data: profile } = await supabase.from('profiles').select('role, invited_by').eq('id', user.id).maybeSingle()
     const isDirector = isDirectorRole(profile?.role)
