@@ -98,7 +98,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           currentPlan={plan}
           currentInterval={sub?.billingInterval || null}
           hasLiveSubscription={liveSub}
-          canBuy={billing.migrated}
+          // Mientras se confirma un pago recién hecho no se ofrece pagar otra vez
+          canBuy={billing.migrated && !(pago === 'listo' && plan === 'gratis')}
           autoStart={isPaidPlan(contratar) && !liveSub ? contratar : null}
         />
         <p className="mt-3 text-xs text-slate-500">

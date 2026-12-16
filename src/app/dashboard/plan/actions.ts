@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getCompanyBilling, type CompanyBilling } from '@/lib/billing'
 import { getStripe, createServiceClient } from '@/lib/stripe'
 import { isPaidPlan, lookupKey, type BillingInterval } from '@/lib/plans'
+import { hasOpenSubscription } from '@/lib/stripe-sync'
 
 type UrlResult = { url: string } | { error: string }
 
@@ -62,6 +63,12 @@ export async function startCheckout(plan: string, interval: string): Promise<Url
     }
 
     let customerId = sub?.stripeCustomerId || null
+    // Stripe manda: si ya hay una suscripción en curso (p. ej. el aviso del pago aún no
+    // llega), se abre el portal en vez de cobrar otra vez
+    if (customerId) {
+      const { data: existing } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 10 })
+      if (hasOpenSubscription(existing)) return openBillingPortal()
+    }
     if (!customerId) {
       const { data: { user } } = await supabase.auth.getUser()
       const { data: profile } = await supabase.from('profiles').select('full_name, company_name').eq('id', billing.companyId).maybeSingle()

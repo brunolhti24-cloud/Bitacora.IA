@@ -56,3 +56,11 @@ export function shouldApply(
   if (existing.stripe_subscription_id === row.stripe_subscription_id) return true
   return LIVE_STATUSES.includes(row.status) || !LIVE_STATUSES.includes(existing.status || '')
 }
+
+// Estados en los que la suscripción sigue viva o esperando pago: contratar otra cobraría doble
+const OPEN_STATUSES = ['active', 'trialing', 'past_due', 'incomplete', 'unpaid']
+
+/** ¿El cliente ya tiene en Stripe una suscripción que no ha terminado? */
+export function hasOpenSubscription(subs: { status: string }[]): boolean {
+  return subs.some((s) => OPEN_STATUSES.includes(s.status))
+}

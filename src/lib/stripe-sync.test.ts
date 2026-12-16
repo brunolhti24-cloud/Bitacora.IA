@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { subscriptionRow, shouldApply } from './stripe-sync.ts'
+import { subscriptionRow, shouldApply, hasOpenSubscription } from './stripe-sync.ts'
 
 function fakeSub(over: Record<string, unknown> = {}, lookup = 'profesional_anual') {
   return {
@@ -54,4 +54,12 @@ test('una suscripción vieja cancelada no pisa la vigente', () => {
   assert.equal(shouldApply({ stripe_subscription_id: null, status: null }, vieja), true)
   const otraActiva = subscriptionRow(fakeSub({ id: 'sub_other', status: 'active' }))!
   assert.equal(shouldApply({ stripe_subscription_id: 'sub_new', status: 'canceled' }, otraActiva), true)
+})
+
+test('no se abre otro pago si Stripe ya tiene una suscripción en curso', () => {
+  assert.equal(hasOpenSubscription([{ status: 'canceled' }, { status: 'incomplete_expired' }]), false)
+  assert.equal(hasOpenSubscription([]), false)
+  for (const status of ['active', 'trialing', 'past_due', 'incomplete', 'unpaid']) {
+    assert.equal(hasOpenSubscription([{ status: 'canceled' }, { status }]), true, status)
+  }
 })

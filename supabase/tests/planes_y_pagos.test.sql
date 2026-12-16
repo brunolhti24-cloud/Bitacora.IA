@@ -36,6 +36,11 @@ INSERT INTO storage.objects (bucket_id, name, owner, metadata) VALUES
   ('report_photos', 'y/1.jpg', '00000000-0000-0000-0000-00000000000e', '{"size": 99999}');
 INSERT INTO storage.objects (bucket_id, name, owner_id, metadata) VALUES ('project_images', 'z.png', '00000000-0000-0000-0000-00000000000a', '{"size": 25}');
 
+-- Codirector invitado por d (rol director) que crea su propia obra: cuenta para d
+INSERT INTO auth.users (id) VALUES ('00000000-0000-0000-0000-0000000000c0');
+INSERT INTO profiles (id, role, full_name, invited_by) VALUES ('00000000-0000-0000-0000-0000000000c0', 'director', 'Codir', '00000000-0000-0000-0000-00000000000d');
+INSERT INTO projects (name, created_by, status) VALUES ('F', '00000000-0000-0000-0000-0000000000c0', 'activa');
+
 -- La migración se puede correr dos veces.
 \i supabase/migrations/20261216_planes_y_pagos.sql
 \i supabase/migrations/20261216_planes_y_pagos.sql
@@ -46,8 +51,8 @@ DECLARE u RECORD; d UUID := '00000000-0000-0000-0000-00000000000d';
 BEGIN
   ASSERT public.company_plan(d) = 'gratis', 'sin suscripción = gratis';
   SELECT * INTO u FROM public.company_usage(d);
-  ASSERT u.obras = 3, format('obras activas (incluye status NULL) = 3, fue %s', u.obras);
-  ASSERT u.usuarios = 2, format('usuarios = 2, fue %s', u.usuarios);
+  ASSERT u.obras = 4, format('obras activas (incluye status NULL y las del codirector) = 4, fue %s', u.obras);
+  ASSERT u.usuarios = 3, format('usuarios = 3, fue %s', u.usuarios);
   ASSERT u.bytes = 1525, format('bytes = 1525, fue %s', u.bytes);
   ASSERT u.ia = 0, 'ia = 0';
   ASSERT (SELECT obras FROM public.plan_limits('gratis')) = 1;
@@ -75,7 +80,7 @@ END $$;
 SET test.uid = '00000000-0000-0000-0000-00000000000a';
 DO $$ BEGIN
   ASSERT public.use_ai_action() = false, 'el residente comparte el tope';
-  ASSERT (SELECT obras FROM public.company_usage('00000000-0000-0000-0000-00000000000d')) = 3, 'el equipo puede ver el uso';
+  ASSERT (SELECT obras FROM public.company_usage('00000000-0000-0000-0000-00000000000d')) = 4, 'el equipo puede ver el uso';
 END $$;
 
 -- Otra constructora no puede leer el uso de d
@@ -110,6 +115,11 @@ SET test.uid = '00000000-0000-0000-0000-00000000000c';
 DO $$ BEGIN
   ASSERT public.complete_signup('Nuevo') = 'admin';
   -- Ya miembro que vuelve a completar su registro no cuenta como nuevo usuario
+END $$;
+
+-- Nadie consulta el plan de otra constructora directamente
+DO $$ BEGIN
+  ASSERT NOT has_function_privilege('authenticated', 'public.company_plan(uuid)', 'EXECUTE'), 'company_plan no es pública';
 END $$;
 
 SELECT 'OK: planes_y_pagos' AS resultado;

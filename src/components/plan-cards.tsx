@@ -47,10 +47,13 @@ export function PlanCards({
   }
 
   // Desde el sitio web (?contratar=profesional): abre el pago una sola vez
+  const router = useRouter()
   const started = useRef(false)
   useEffect(() => {
     if (autoStart && canBuy && !started.current) {
       started.current = true
+      // Se quita ?contratar= de la dirección: con «Atrás» desde Stripe no vuelve a abrir el pago
+      router.replace('/dashboard/plan')
       buy(autoStart)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

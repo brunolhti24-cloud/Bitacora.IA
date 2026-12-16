@@ -89,8 +89,9 @@ BEGIN
     SELECT id FROM profiles WHERE id = p_company OR invited_by = p_company
   )
   SELECT
-    (SELECT COUNT(*)::int FROM projects
-      WHERE created_by = p_company AND COALESCE(status, 'activa') = 'activa'),
+    -- Obras activas de la constructora, también las que crearon codirectores invitados
+    (SELECT COUNT(*)::int FROM projects p
+      WHERE p.created_by IN (SELECT id FROM equipo) AND COALESCE(p.status, 'activa') = 'activa'),
     (SELECT COUNT(*)::int FROM equipo),
     -- Archivos que subieron el director y su equipo, en cualquier bucket
     (SELECT COALESCE(SUM((o.metadata->>'size')::bigint), 0)::bigint FROM storage.objects o
@@ -189,7 +190,8 @@ REVOKE ALL ON FUNCTION public.company_plan(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.use_ai_action() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.complete_signup(TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.company_usage(UUID) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.company_plan(UUID) TO authenticated;
+-- company_plan solo la usan otras funciones del servidor: nadie consulta el plan de otra constructora
+REVOKE EXECUTE ON FUNCTION public.company_plan(UUID) FROM authenticated;
 GRANT EXECUTE ON FUNCTION public.use_ai_action() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.plan_limits(TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.current_ai_month() TO authenticated;
