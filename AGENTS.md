@@ -99,9 +99,10 @@ Toda la interfaz y los textos van en español de México.
   blancos; verde `#A7EC80` solo como acento. Prioriza visualmente lo pendiente
   (solicitudes, actividades vencidas, bitácoras por firmar).
 - PDF: `src/lib/pdf.ts` incrusta Plus Jakarta Sans (`public/fonts/`) y cae a
-  Helvetica si no carga. Encabezado (`drawPdfHeader`): sobre blanco, a la izquierda el logotipo
-  y nombre de la empresa y arriba a la derecha bitacor.ai pequeño; debajo, franja azul con el tipo
-  de documento en blanco.
+  Helvetica si no carga. Encabezado (`drawPdfHeader`, elegido por el dueño): sobre blanco, a la
+  izquierda el logotipo (esquinas redondeadas) y el nombre de la empresa; a la derecha el tipo de
+  documento en azul y mayúsculas, sin folio; debajo, una línea azul delgada. Sin franja azul ni
+  marca bitacor.ai en el encabezado: la marca va en el pie («Generado … con bitacor.ai»).
 - Áreas (`areaCover()` en `src/lib/area-images.ts`): foto propia del área (`project_areas.image_url`,
   la sube el director en "Editar área"), si no una imagen de referencia hecha con IA según el
   nombre (`public/areas/*.webp`), si no gris oscuro. Nada de colores tipo arcoíris.

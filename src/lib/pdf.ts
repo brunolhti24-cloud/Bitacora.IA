@@ -164,80 +164,70 @@ export type SignatureSpec = {
 
 /** Color de la marca bitacor.ai en los PDF (marino de la app). */
 const BRAND_COLOR: [number, number, number] = [3, 16, 51]
-/** Franja azul del encabezado (azul de la app). */
+/** Azul de la app: tipo de documento y línea del encabezado. */
 const BAND_COLOR: [number, number, number] = [20, 76, 201]
-/** Espacio reservado a la derecha para la marca bitacor.ai. */
-const BRAND_W = 48
-
 /**
- * Encabezado de los PDF, todo sobre blanco (cualquier logotipo se ve bien, sin
- * recuadro). A la izquierda, el logotipo y el nombre de la empresa; arriba a la
- * derecha, discreta, la marca bitacor.ai con el tipo de documento. Una línea marino
- * delgada lo separa del contenido. Hojas siguientes: versión compacta.
- * Devuelve el alto que ocupa, en mm.
+ * Encabezado de los PDF, sobre blanco: a la izquierda el logotipo y el nombre de la
+ * empresa; a la derecha, el tipo de documento en azul. Una línea azul delgada lo separa
+ * del contenido. La marca bitacor.ai va en el pie de página («Generado … con bitacor.ai»).
+ * Hojas siguientes: versión compacta, sin logotipo. Devuelve el alto que ocupa, en mm.
  */
 export function drawPdfHeader(
   doc: JsPDF,
   o: { first: boolean; docLabel: string; companyName?: string | null; logo?: LoadedImage | null; brand?: LoadedImage | null }
 ): number {
   const company = o.companyName?.trim()
-  const h = o.first ? 26 : 14
-  const companyMaxX = PAGE.right - BRAND_W - 4
+  const h = o.first ? 24 : 13
+  const label = o.docLabel.toLocaleUpperCase('es-MX')
+
+  // Tipo de documento a la derecha, en mayúsculas con un poco de espacio entre letras
+  const charSpace = o.first ? 0.45 : 0.3
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(o.first ? 10 : 7.5)
+  const labelW = doc.getTextWidth(label) + charSpace * Math.max(0, label.length - 1)
+  doc.setTextColor(...BAND_COLOR)
+  doc.setCharSpace(charSpace)
+  doc.text(label, PAGE.right - labelW, h / 2 + (o.first ? 1.3 : 1.1))
+  doc.setCharSpace(0)
 
   // Empresa a la izquierda
   let textX = PAGE.left
   if (o.first && o.logo) {
     try {
-      const ratio = Math.min(56 / o.logo.width, 18 / o.logo.height)
+      const ratio = Math.min(40 / o.logo.width, 14 / o.logo.height)
       const w = o.logo.width * ratio
       const lh = o.logo.height * ratio
-      doc.addImage(o.logo.base64, o.logo.format, PAGE.left, (h - lh) / 2, w, lh, 'company-logo', 'FAST')
-      textX = PAGE.left + w + 5
+      const y = (h - lh) / 2
+      // Esquinas redondeadas: se recorta el logotipo con un rectángulo redondeado
+      doc.saveGraphicsState()
+      doc.roundedRect(PAGE.left, y, w, lh, 2, 2, null)
+      doc.clip()
+      doc.discardPath()
+      doc.addImage(o.logo.base64, o.logo.format, PAGE.left, y, w, lh, 'company-logo', 'FAST')
+      doc.restoreGraphicsState()
+      textX = PAGE.left + w + 4.5
     } catch {
       // logotipo ilegible: queda solo el nombre
     }
   }
+  const companyMaxX = PAGE.right - labelW - 8
   if (company && textX < companyMaxX - 20) {
     doc.setTextColor(...BRAND_COLOR)
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(o.first ? 13 : 9)
+    doc.setFontSize(o.first ? 14 : 9)
     const lines: string[] = doc.splitTextToSize(company, companyMaxX - textX).slice(0, o.first ? 2 : 1)
-    const lineH = o.first ? 5.6 : 4
-    const startY = h / 2 + (o.first ? 1.6 : 1.2) - ((lines.length - 1) * lineH) / 2
+    const lineH = o.first ? 5.8 : 4
+    const startY = h / 2 + (o.first ? 1.8 : 1.2) - ((lines.length - 1) * lineH) / 2
     lines.forEach((line, i) => doc.text(line, textX, startY + i * lineH))
   }
 
-  // bitacor.ai arriba a la derecha, pequeño
-  // Centrado en la zona blanca
-  const markY = o.first ? 10.7 : 4.7
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9)
-  const nameW = doc.getTextWidth('bitacor.ai')
-  const markSize = 4.6
-  if (o.brand) {
-    try {
-      doc.addImage(o.brand.base64, o.brand.format, PAGE.right - nameW - markSize - 1.5, markY, markSize, markSize, 'bitacor-logo', 'FAST')
-    } catch {
-      // logotipo ilegible: queda solo el texto
-    }
-  }
-  doc.setTextColor(...BRAND_COLOR)
-  doc.text('bitacor.ai', PAGE.right, markY + 3.4, { align: 'right' })
+  // Línea azul delgada de lado a lado
+  doc.setDrawColor(...BAND_COLOR)
+  doc.setLineWidth(o.first ? 0.7 : 0.45)
+  doc.line(0, h, 210, h)
+  doc.setLineWidth(0.2)
 
-  // Franja azul de bitacor.ai con letras blancas: igual en todos los documentos,
-  // sin importar el logotipo de la empresa
-  const bandH = o.first ? 8 : 6
-  doc.setFillColor(...BAND_COLOR)
-  doc.rect(0, h, 210, bandH, 'F')
-  doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(o.first ? 9 : 8)
-  doc.text(o.docLabel, PAGE.left, h + bandH / 2 + 1.1)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(o.first ? 8 : 7)
-  doc.text('bitacor.ai · Control inteligente de obra', PAGE.right, h + bandH / 2 + 1.1, { align: 'right' })
-
-  return h + bandH
+  return h + 1
 }
 
 export async function createPdf(opts: {
