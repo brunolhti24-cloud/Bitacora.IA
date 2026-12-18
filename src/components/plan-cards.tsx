@@ -95,7 +95,7 @@ export function PlanCards({
               <p className="mt-2">
                 <span className="text-3xl font-black text-[#031033]">{mxn(price)}</span>
                 {key !== 'gratis' && (
-                  <span className="ml-1 text-sm text-slate-500">MXN + IVA {interval === 'mensual' ? 'al mes' : 'al año'}</span>
+                  <span className="ml-1 text-sm text-slate-500">MXN {interval === 'mensual' ? 'al mes' : 'al año'}, IVA incluido</span>
                 )}
               </p>
               <ul className="mt-4 flex-1 space-y-2 text-sm text-slate-700">

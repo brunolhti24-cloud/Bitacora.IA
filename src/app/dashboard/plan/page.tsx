@@ -36,7 +36,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     <div className="mx-auto max-w-5xl space-y-6 px-1 py-2 sm:px-4">
       <div>
         <h1 className="text-2xl font-black tracking-tight text-[#031033] sm:text-3xl">Plan y pagos</h1>
-        <p className="mt-1 text-sm text-slate-500">Tu plan cubre a todo tu equipo. Los precios son en pesos mexicanos más IVA.</p>
+        <p className="mt-1 text-sm text-slate-500">Tu plan cubre a todo tu equipo. Los precios son en pesos mexicanos, con IVA incluido.</p>
       </div>
 
       {!billing.migrated && (

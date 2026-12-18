@@ -26,12 +26,15 @@ En Stripe, arriba a la derecha, activa **Modo de prueba** (Test mode).
 
 En **Catálogo de productos** → **Agregar producto**:
 
+Los precios en Stripe van **antes de IVA**; con el 16 % el cliente paga $590 / $1,290 al mes
+o $5,900 / $12,900 al año (IVA incluido). Ver `precioSinIva()` en `src/lib/plans.ts`.
+
 | Producto | Precio | Periodo | Lookup key (exacta) |
 |---|---|---|---|
-| Profesional | 699.00 MXN | Mensual | `profesional_mensual` |
-| Profesional | 6,990.00 MXN | Anual | `profesional_anual` |
-| Empresarial | 1,499.00 MXN | Mensual | `empresarial_mensual` |
-| Empresarial | 14,990.00 MXN | Anual | `empresarial_anual` |
+| Profesional | 508.62 MXN | Mensual | `profesional_mensual` |
+| Profesional | 5,086.21 MXN | Anual | `profesional_anual` |
+| Empresarial | 1,112.07 MXN | Mensual | `empresarial_mensual` |
+| Empresarial | 11,120.69 MXN | Anual | `empresarial_anual` |
 
 - Crea el producto "Profesional" con su precio mensual; luego, dentro del producto,
   **Agregar otro precio** para el anual. Igual con "Empresarial".
@@ -44,7 +47,7 @@ En **Catálogo de productos** → **Agregar producto**:
 En **Catálogo de productos** → **Tasas de impuestos** (Tax rates) → **Nueva**:
 
 - Nombre: `IVA`, Porcentaje: `16`, Región: México.
-- Tipo: **Excluido** (se suma al precio; así cobra $699 + IVA).
+- Tipo: **Excluido** (se suma al precio: $508.62 + $81.38 de IVA = $590.00).
 - Guarda y copia su identificador (empieza con `txr_`). Lo usas en el paso 6.
 
 ## 5. Portal de clientes y webhook

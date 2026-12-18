@@ -1,4 +1,5 @@
-// Planes de bitacor.ai: precios (MXN, sin IVA) y topes por constructora.
+// Planes de bitacor.ai: precios (MXN, con IVA incluido) y topes por constructora.
+// En Stripe cada precio se guarda antes de IVA (precioSinIva) y el checkout suma el 16 %.
 // Los mismos números están en la base (función plan_limits, migración
 // 20261216_planes_y_pagos) y en el sitio web (BitacoraWeb, src/data/planes.ts).
 // Sin imports con «@/»: lo prueba `npm test` con node directamente.
@@ -12,8 +13,13 @@ const GB = 1024 ** 3
 
 export const PLANS: Record<PlanKey, { nombre: string; mensual: number; anual: number; limites: Record<LimitKind, number> }> = {
   gratis: { nombre: 'Gratis', mensual: 0, anual: 0, limites: { obras: 1, usuarios: 2, almacenamiento: GB, ia: 10 } },
-  profesional: { nombre: 'Profesional', mensual: 699, anual: 6990, limites: { obras: 3, usuarios: 10, almacenamiento: 10 * GB, ia: 200 } },
-  empresarial: { nombre: 'Empresarial', mensual: 1499, anual: 14990, limites: { obras: 10, usuarios: 25, almacenamiento: 30 * GB, ia: 600 } },
+  profesional: { nombre: 'Profesional', mensual: 590, anual: 5900, limites: { obras: 3, usuarios: 10, almacenamiento: 10 * GB, ia: 200 } },
+  empresarial: { nombre: 'Empresarial', mensual: 1290, anual: 12900, limites: { obras: 10, usuarios: 25, almacenamiento: 30 * GB, ia: 600 } },
+}
+
+/** Precio antes de IVA (16 %), a centavos: el que se captura en Stripe para que el total sea `total`. */
+export function precioSinIva(total: number): number {
+  return Math.round((total / 1.16) * 100) / 100
 }
 
 export const PAID_PLANS: PaidPlanKey[] = ['profesional', 'empresarial']
